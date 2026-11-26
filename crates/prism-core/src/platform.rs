@@ -291,6 +291,23 @@ mod imp {
     }
 }
 
+/// Android (and any other system without its own module): Prism can't shut the device down,
+/// keep it awake from Rust or set wake timers; each action reports Unsupported.
+#[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
+mod imp {
+    use super::*;
+
+    pub fn power(_action: PowerAction) -> PResult<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    pub fn set_keep_awake(_on: bool) {}
+
+    pub fn schedule_wake(_unix_secs: i64) -> PResult<()> {
+        Err(PlatformError::Unsupported)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

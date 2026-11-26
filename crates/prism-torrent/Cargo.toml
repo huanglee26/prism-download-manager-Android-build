@@ -15,6 +15,11 @@ anyhow = { workspace = true }
 tracing = { workspace = true }
 bytes = { workspace = true }
 
+# librqbit hashes with OpenSSL on Linux-like systems. Android has no system OpenSSL, so it is
+# built from source for the Android target (desktop builds are unchanged).
+[target.'cfg(target_os = "android")'.dependencies]
+openssl = { version = "0.10", features = ["vendored"] }
+
 [dev-dependencies]
 tempfile = { workspace = true }
 sha1 = { workspace = true }
