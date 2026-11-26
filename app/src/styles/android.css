@@ -1,0 +1,68 @@
+/* ==========================================================================
+   Android: one full-screen window on a phone (see lib/android.ts).
+   Everything here is scoped to html[data-platform="android"]; desktop is untouched.
+   ========================================================================== */
+
+.drawer-scrim { display: none; }
+
+html[data-platform="android"] {
+  /* The app draws under the status and navigation bars (edge to edge). */
+  --sa-top: max(env(safe-area-inset-top, 0px), 28px);
+  --sa-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+  --win-radius: 0px;
+}
+html[data-platform="android"],
+html[data-platform="android"] body { background: var(--surface-base); }
+html[data-platform="android"] #root {
+  position: fixed;
+  top: var(--sa-top);
+  bottom: var(--sa-bottom);
+  inset-inline: 0;
+  overflow: hidden;
+}
+
+/* ---- main list ------------------------------------------------------------- */
+html[data-platform="android"] .win { width: 100%; height: 100%; border-radius: 0; }
+html[data-platform="android"] .win::after { display: none; }
+html[data-platform="android"] .sheet { inset: 0; border-radius: 0; box-shadow: none; }
+
+/* The sidebar becomes a drawer that slides in from the side. */
+html[data-platform="android"] .sidebar {
+  position: fixed;
+  top: var(--sa-top);
+  bottom: var(--sa-bottom);
+  inset-inline-start: 0;
+  width: min(300px, 86vw);
+  border-radius: 0 16px 16px 0;
+  background: var(--surface-base);
+  box-shadow: 0 0 0 1px var(--border-subtle), 0 12px 40px rgb(0 0 0 / 0.45);
+  transform: translateX(-105%);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 1001;
+}
+html[dir="rtl"][data-platform="android"] .sidebar { transform: translateX(105%); border-radius: 16px 0 0 16px; }
+html[data-platform="android"][data-drawer] .sidebar { transform: none; }
+html[data-platform="android"][data-drawer] .drawer-scrim {
+  display: block;
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.45);
+  z-index: 1000;
+}
+
+/* Toolbar: menu, Add URL, Resume, Pause, Delete and search; the rest is in the drawer
+   and the ⋯ menus. No window buttons. */
+html[data-platform="android"] .toolbar { padding-inline: 6px; gap: 0; }
+html[data-platform="android"] .toolbar > .tb-btn:not(.tb-keep):not(.tb-drawer),
+html[data-platform="android"] .toolbar > .tb-sep,
+html[data-platform="android"] .toolbar .caption { display: none; }
+html[data-platform="android"] .toolbar .btn--primary { margin-inline: 4px 6px; }
+html[data-platform="android"] .search { width: auto; flex: 1 1 auto; min-width: 0; margin-inline-end: 0; }
+html[data-platform="android"] .search .kbd { display: none; }
+html[data-platform="android"] .titlerow { padding-inline: 14px 10px; }
+
+/* ---- screens that are windows on desktop (Download File, Details, …) ------- */
+html[data-platform="android"] .wframe { border-radius: 0; }
+html[data-platform="android"] .wtitle .caption__btn:not(.caption__btn--close) { display: none; }
+/* Touch: bigger targets for the close button. */
+html[data-platform="android"] .caption__btn--close { min-width: 48px; }

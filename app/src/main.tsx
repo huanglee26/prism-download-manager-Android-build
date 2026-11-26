@@ -7,7 +7,11 @@ import "./styles/shell.css";
 import "./styles/main.css";
 import "./styles/windows.css";
 import "./styles/sheets.css";
+import "./styles/android.css";
 import { App } from "./App";
+import { initAndroid } from "./lib/android";
+
+initAndroid();
 
 const NOT_TEXT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
 

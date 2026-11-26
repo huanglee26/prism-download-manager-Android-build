@@ -4,7 +4,8 @@ import { handleDrop } from "../lib/drop";
 import { win } from "../lib/win";
 import { Icon } from "../design/icons";
 import { actions } from "../lib/actions";
-import { api } from "../lib/api";
+import { api, onAndroid } from "../lib/api";
+import { closeDrawer } from "../lib/android";
 import { t } from "../lib/i18n";
 import { useApp } from "../lib/store";
 import { attempt, toast, useUi } from "../lib/ui";
@@ -34,7 +35,8 @@ export function MainWindow() {
   const dragOver = useUi((s) => s.dragOver);
   // Settings › Appearance › "Compact view": just the list (no sidebar, details pane or tips).
   const compact = useApp((s) => s.settings?.appearance.compactView ?? false);
-  const detailsOpen = bottomOpen && !compact;
+  // Android: no details pane under the list (the Details screen shows the same).
+  const detailsOpen = bottomOpen && !compact && !onAndroid;
 
   useEffect(() => {
     // Shown after the first paint, unless Prism started in the background (autostart) or
@@ -67,6 +69,19 @@ export function MainWindow() {
     return () => off?.();
   }, []);
 
+  // Android, first start: a list that fits a phone (name and progress; more in the ⋯ menu).
+  const settingsReady = useApp((s) => !!s.settings);
+  useEffect(() => {
+    if (!onAndroid || !settingsReady) return;
+    try {
+      if (localStorage.getItem("prism.android.columns")) return;
+      localStorage.setItem("prism.android.columns", "1");
+    } catch {
+      return;
+    }
+    void api.updateSettings({ appearance: { visibleColumns: ["name", "progress"] } }).catch(() => {});
+  }, [settingsReady]);
+
   useGlobalShortcuts();
   useCoreNotifications();
   useWhatsNew();
@@ -92,15 +107,17 @@ export function MainWindow() {
   return (
     <div className={compact ? "win canvas win--compact" : "win canvas"} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}>
       {!compact && <Sidebar />}
+      {/* Android: the sidebar is a drawer over the list; tapping beside it closes it. */}
+      {onAndroid && <div className="drawer-scrim" onClick={closeDrawer} aria-hidden="true" />}
       <main className="sheet" style={{ ["--bottom-h" as string]: detailsOpen ? `${bottomHeight}px` : "0px" }}>
         <Toolbar />
         <TitleRow />
         <div className="banner-stack">
           <UpdateBanner />
-          {!compact && <ConnectBanner onOpen={() => useUi.getState().openSheet({ kind: "settings", section: "browser" })} />}
+          {!compact && !onAndroid && <ConnectBanner onOpen={() => useUi.getState().openSheet({ kind: "settings", section: "browser" })} />}
         </div>
         <DownloadTable />
-        {!compact && <BottomPane />}
+        {!compact && !onAndroid && <BottomPane />}
         <StatusBar />
       </main>
       <PostActionBanner />

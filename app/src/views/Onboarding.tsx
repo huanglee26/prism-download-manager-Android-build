@@ -9,6 +9,7 @@ import { openUrl, REPO_URL } from "../lib/links";
 import { useApp } from "../lib/store";
 import { pickFolder } from "../lib/win";
 import { BrowserConnect, useExtensionStatus } from "./BrowserConnect";
+import { onAndroid } from "../lib/api";
 
 const STEPS = ["Welcome", "Browser", "Preferences", "Done"];
 
@@ -17,6 +18,10 @@ export function Onboarding() {
   const done = useApp((s) => s.settings?.onboardingDone ?? true);
   const [step, setStep] = useState(0);
   const finish = () => void patchSettings({ onboardingDone: true });
+  // Android: no browser extension, so the "Connect your browser" step is skipped.
+  const skip = (s: number) => onAndroid && s === 1;
+  const forward = () => setStep(skip(step + 1) ? step + 2 : step + 1);
+  const backward = () => setStep(skip(step - 1) ? step - 2 : step - 1);
   return (
     <Modal open={!done} onClose={finish} width={720} height={660} variant="sheet" className="onboard">
       <div className="onboard__steps" aria-hidden="true">
@@ -36,7 +41,7 @@ export function Onboarding() {
       </div>
       <footer className="dialog__footer">
         {step > 0 && step < 3 && (
-          <button type="button" className="btn btn--ghost" onClick={() => setStep(step - 1)}>
+          <button type="button" className="btn btn--ghost" onClick={backward}>
             {t("Back")}
           </button>
         )}
@@ -47,7 +52,7 @@ export function Onboarding() {
           </button>
         )}
         {step < 3 ? (
-          <button type="button" className="btn btn--primary" onClick={() => setStep(step + 1)} data-autofocus>
+          <button type="button" className="btn btn--primary" onClick={forward} data-autofocus>
             {step === 0 ? t("Get started") : t("Continue")}
           </button>
         ) : (

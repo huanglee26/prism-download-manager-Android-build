@@ -24,12 +24,24 @@ import type {
 import type { VideoChapter } from "./videoPart";
 
 export const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+/** The Android app: one screen, no tray, no browser extension (see lib/android.ts). */
+export const onAndroid = inTauri && /Android/i.test(navigator.userAgent);
+
+/** Commands the Android app answers here instead of in Rust. */
+const ANDROID_LOCAL: Record<string, () => unknown> = {
+  // Updates come as new APKs, not through the desktop updater.
+  check_update: () => null,
+  install_update: () => {
+    throw new Error("Install the new version from the Prism APK");
+  },
+};
 
 type InvokeFn = <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 
 let invokeImpl: InvokeFn | null = null;
 
 async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (onAndroid && cmd in ANDROID_LOCAL) return ANDROID_LOCAL[cmd]() as T;
   if (!invokeImpl) {
     if (inTauri) {
       const core = await import("@tauri-apps/api/core");

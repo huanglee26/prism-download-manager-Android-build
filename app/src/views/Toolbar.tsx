@@ -3,7 +3,8 @@ import { useShallow } from "zustand/react/shallow";
 import { IconButton } from "../components/IconButton";
 import { Icon } from "../design/icons";
 import { actions } from "../lib/actions";
-import { api } from "../lib/api";
+import { api, onAndroid } from "../lib/api";
+import { toggleDrawer } from "../lib/android";
 import { formatBytes } from "../lib/format";
 import { t } from "../lib/i18n";
 import { canPause, canResume, displayName } from "../lib/present";
@@ -28,15 +29,16 @@ export function Toolbar() {
 
   return (
     <header className="toolbar" data-tauri-drag-region role="toolbar" aria-label={t("Download actions")}>
+      {onAndroid && <IconButton icon="sidebar" label={t("Library")} className="tb-drawer" onClick={toggleDrawer} />}
       <button type="button" className="btn btn--primary" onClick={actions.openAddUrl} data-tip={t("Add a download address")} data-kbd="Ctrl N">
         <Icon name="plus" size={16} strokeWidth={2} />
         {t("Add URL")}
       </button>
-      <IconButton icon="resume" label={t("Resume")} kbd="Space" disabled={!anyResumable} onClick={() => actions.resume(selection)} />
-      <IconButton icon="pause" label={t("Pause")} kbd="Space" disabled={!anyPausable} onClick={() => actions.pause(selection)} />
+      <IconButton icon="resume" className="tb-keep" label={t("Resume")} kbd="Space" disabled={!anyResumable} onClick={() => actions.resume(selection)} />
+      <IconButton icon="pause" className="tb-keep" label={t("Pause")} kbd="Space" disabled={!anyPausable} onClick={() => actions.pause(selection)} />
       <IconButton icon="stop-all" label={t("Stop all")} onClick={actions.pauseAll} />
       <span className="tb-sep" />
-      <IconButton icon="delete" label={t("Delete")} kbd="Del" disabled={!selection.length} onClick={() => actions.requestDelete(selection)} />
+      <IconButton icon="delete" className="tb-keep" label={t("Delete")} kbd="Del" disabled={!selection.length} onClick={() => actions.requestDelete(selection)} />
       <IconButton icon="delete-completed" label={t("Remove completed from the list")} disabled={!hasFinished} onClick={() => void attempt(api.removeCompleted(), t("Could not remove completed downloads"))} />
       <span className="tb-sep" />
       <IconButton icon="start-queue" label={queue ? t("Start {name}", { name: displayName(queue.name) }) : t("Start queue")} disabled={!queue || queue.running} onClick={() => queue && void attempt(api.startQueue(queue.id))} />

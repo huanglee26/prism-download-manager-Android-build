@@ -376,24 +376,20 @@ pub async fn open_file(app: AppHandle, path: PathBuf) -> CmdResult<()> {
     if !path.is_file() {
         return Err("The file isn’t there any more".into());
     }
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(err)
+    open_in_os(&app, &path)
 }
 
 /// Show a file in its folder (or the folder, if the file is gone).
 #[tauri::command]
 pub async fn reveal_path(app: AppHandle, path: PathBuf) -> CmdResult<()> {
     if path.exists() {
-        return app.opener().reveal_item_in_dir(&path).map_err(err);
+        return reveal_in_os(&app, &path);
     }
     let dir = path
         .parent()
         .filter(|d| d.is_dir())
         .ok_or("The folder isn’t there any more")?;
-    app.opener()
-        .open_path(dir.to_string_lossy(), None::<&str>)
-        .map_err(err)
+    open_in_os(&app, dir)
 }
 
 // ----- item control -----------------------------------------------------------------------
@@ -472,9 +468,7 @@ pub async fn item_details(core: State<'_, Core>, id: String) -> CmdResult<Option
 #[tauri::command]
 pub async fn open_item(core: State<'_, Core>, app: AppHandle, id: String) -> CmdResult<()> {
     let item = core.item(&id).ok_or("unknown item")?;
-    app.opener()
-        .open_path(item.path().to_string_lossy(), None::<&str>)
-        .map_err(err)
+    open_in_os(&app, &item.path())
 }
 
 #[tauri::command]
@@ -482,13 +476,35 @@ pub async fn reveal_item(core: State<'_, Core>, app: AppHandle, id: String) -> C
     let item = core.item(&id).ok_or("unknown item")?;
     let path = item.path();
     if path.exists() {
-        app.opener().reveal_item_in_dir(&path).map_err(err)
+        reveal_in_os(&app, &path)
     } else {
         std::fs::create_dir_all(&item.save_dir).ok();
-        app.opener()
-            .open_path(item.save_dir.to_string_lossy(), None::<&str>)
-            .map_err(err)
+        open_in_os(&app, &item.save_dir)
     }
+}
+
+/// Opens a file or folder with the system's app for it.
+#[cfg(not(target_os = "android"))]
+fn open_in_os(app: &AppHandle, path: &std::path::Path) -> CmdResult<()> {
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(err)
+}
+
+/// Shows a file selected in its folder (Explorer / Finder / the file manager).
+#[cfg(not(target_os = "android"))]
+fn reveal_in_os(app: &AppHandle, path: &std::path::Path) -> CmdResult<()> {
+    app.opener().reveal_item_in_dir(path).map_err(err)
+}
+
+#[cfg(target_os = "android")]
+fn open_in_os(_app: &AppHandle, _path: &std::path::Path) -> CmdResult<()> {
+    Err(crate::ANDROID_FILES_HINT.into())
+}
+
+#[cfg(target_os = "android")]
+fn reveal_in_os(_app: &AppHandle, _path: &std::path::Path) -> CmdResult<()> {
+    Err(crate::ANDROID_FILES_HINT.into())
 }
 
 /// Start a native OS drag carrying the finished file, so it can be dropped into
@@ -557,9 +573,7 @@ pub async fn open_path(app: AppHandle, path: PathBuf) -> CmdResult<()> {
     if !path.exists() {
         std::fs::create_dir_all(&path).map_err(err)?;
     }
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(err)
+    open_in_os(&app, &path)
 }
 
 // ----- queues & categories ----------------------------------------------------------------
@@ -876,10 +890,20 @@ pub async fn show_main(app: AppHandle) -> CmdResult<()> {
 
 #[tauri::command]
 pub async fn set_autostart(app: AppHandle, enabled: bool) -> CmdResult<bool> {
+    set_autostart_impl(&app, enabled)
+}
+
+#[cfg(not(target_os = "android"))]
+fn set_autostart_impl(app: &AppHandle, enabled: bool) -> CmdResult<bool> {
     use tauri_plugin_autostart::ManagerExt;
     let al = app.autolaunch();
     if enabled { al.enable() } else { al.disable() }.map_err(err)?;
     al.is_enabled().map_err(err)
+}
+
+#[cfg(target_os = "android")]
+fn set_autostart_impl(_app: &AppHandle, _enabled: bool) -> CmdResult<bool> {
+    Err("Starting with the phone isn’t available on Android".into())
 }
 
 #[tauri::command]
@@ -894,18 +918,37 @@ pub async fn free_space(path: PathBuf) -> CmdResult<Option<u64>> {
 
 #[tauri::command]
 pub async fn clipboard_read() -> CmdResult<String> {
-    Ok({
-        arboard::Clipboard::new()
-            .and_then(|mut c| c.get_text())
-            .unwrap_or_default()
-    })
+    Ok(clipboard_get())
 }
 
 #[tauri::command]
 pub async fn clipboard_write(text: String) -> CmdResult<()> {
+    clipboard_set(text)
+}
+
+#[cfg(not(target_os = "android"))]
+fn clipboard_get() -> String {
+    arboard::Clipboard::new()
+        .and_then(|mut c| c.get_text())
+        .unwrap_or_default()
+}
+
+#[cfg(not(target_os = "android"))]
+fn clipboard_set(text: String) -> CmdResult<()> {
     arboard::Clipboard::new()
         .and_then(|mut c| c.set_text(text))
         .map_err(err)
+}
+
+// Android: the UI uses the web view's clipboard instead (see app/src/lib/win.ts).
+#[cfg(target_os = "android")]
+fn clipboard_get() -> String {
+    String::new()
+}
+
+#[cfg(target_os = "android")]
+fn clipboard_set(_text: String) -> CmdResult<()> {
+    Err("the clipboard is handled by the web view on Android".into())
 }
 
 #[tauri::command]
